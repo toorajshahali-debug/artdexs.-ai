@@ -66,13 +66,28 @@ async function send(text){
   const w=add("b","");w.innerHTML='<span class="dots"><span></span><span></span><span></span></span>';
   try{
     const SYS="تو artdexs ai هستی، یک دستیار هوشمند فارسی‌زبان. همیشه به فارسی روان و دوستانه جواب بده و کوتاه بنویس مگر اینکه کاربر توضیح بیشتر بخواهد.";
-    const r=await fetch("https://text.pollinations.ai/openai",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({model:"openai",messages:[{role:"system",content:SYS},...hist.slice(-20)]})});
-    if(!r.ok)throw new Error("سرویس در دسترس نیست ("+r.status+")");
-    const d=await r.json();
-    const text=d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content;
+    const msgs=hist.slice(-12);
+    const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+    async function viaPost(){
+      const r=await fetch("https://text.pollinations.ai/openai",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({model:"openai",messages:[{role:"system",content:SYS},...msgs]})});
+      if(!r.ok)throw new Error("HTTP "+r.status);
+      const d=await r.json();
+      return d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content;
+    }
+    async function viaGet(){
+      const convo=msgs.map(m=>(m.role==="user"?"کاربر: ":"artdexs ai: ")+m.content).join("\n").slice(-1200)+"\nartdexs ai:";
+      const r=await fetch("https://text.pollinations.ai/"+encodeURIComponent(convo)+"?system="+encodeURIComponent(SYS));
+      if(!r.ok)throw new Error("HTTP "+r.status);
+      return await r.text();
+    }
+    let text="",last;
+    for(const fn of [viaPost,viaGet,viaPost]){
+      try{text=await fn();if(text&&text.trim())break}catch(e){last=e;await sleep(4000)}
+    }
+    if(!text||!text.trim())throw new Error("سرویس رایگان فعلاً شلوغ یا محدود است ("+(last&&last.message||"")+")");
     hist.push({role:"assistant",content:(text||"").trim()||"…"});saveH();render();
   }catch(e){
-    hist.pop();saveH();render();
+    const p=hist.pop();saveH();render();$("t").value=p.content;
     add("b e","خطا: "+e.message+"\nدوباره امتحان کن.");
   }
   busy=false;$("send").disabled=false;$("t").focus();
