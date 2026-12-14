@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>artdexs ai</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef1f8;--panel:#fff;--ink:#1b2340;--mute:#6b7494;--line:#dce1ef;--acc:#3b4bdb;--acc-ink:#fff;--bot:#fff;--err:#c0392b}
+@media (prefers-color-scheme:dark){:root{--bg:#12172b;--panel:#1b2140;--ink:#e8ebf8;--mute:#98a0c4;--line:#2c3460;--acc:#6f7dff;--acc-ink:#0f1330;--bot:#232a52;--err:#ff8a7a}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:"Vazirmatn",Tahoma,sans-serif;background:var(--bg);color:var(--ink);display:flex;justify-content:center}
+.app{width:100%;max-width:760px;height:100%;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0)}
+header{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+.logo{font-weight:800;font-size:20px;letter-spacing:-.3px;direction:ltr}
+.logo b{color:var(--acc)}
+.sp{flex:1}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:10px;padding:7px 12px}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#log{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:85%;padding:10px 14px;border-radius:16px;line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere}
+.u{align-self:flex-start;background:var(--acc);color:var(--acc-ink);border-end-start-radius:4px}
+.b{align-self:flex-end;background:var(--bot);border:1px solid var(--line);border-end-end-radius:4px}
+.e{color:var(--err)}
+.empty{margin:auto;text-align:center;color:var(--mute);line-height:2}
+.empty h1{color:var(--ink);font-size:22px;margin:0 0 4px;direction:ltr}
+.dots span{display:inline-block;width:7px;height:7px;margin:0 2px;border-radius:50%;background:var(--mute);animation:d 1s infinite}
+.dots span:nth-child(2){animation-delay:.15s}.dots span:nth-child(3){animation-delay:.3s}
+@keyframes d{50%{transform:translateY(-4px);opacity:.4}}
+@media (prefers-reduced-motion:reduce){.dots span{animation:none}}
+form{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0));border-top:1px solid var(--line);background:var(--panel)}
+textarea{flex:1;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;resize:none;max-height:140px;line-height:1.7}
+#send{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:600;padding:0 18px}
+#send:disabled{opacity:.5}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">artdexs <b>ai</b></div>
+    <div class="sp"></div>
+    <button id="clear" type="button">گفتگوی جدید</button>
+  </header>
+  <div id="log" aria-live="polite"></div>
+  <form id="f">
+    <textarea id="t" rows="1" placeholder="پیامت را بنویس…" aria-label="پیام"></textarea>
+    <button id="send" type="submit">ارسال</button>
+  </form>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let hist=[],busy=false;
+try{hist=JSON.parse(localStorage.getItem("artdexs_hist")||"[]")}catch(e){}
+const saveH=()=>{try{localStorage.setItem("artdexs_hist",JSON.stringify(hist))}catch(e){}};
+function add(cls,txt){const d=document.createElement("div");d.className="m "+cls;d.textContent=txt;$("log").appendChild(d);$("log").scrollTop=1e9;return d}
+function render(){
+  $("log").innerHTML="";
+  if(!hist.length){$("log").innerHTML='<div class="empty"><h1>artdexs ai</h1>سلام! هر چه می‌خواهی بپرس.</div>';return}
+  hist.forEach(m=>add(m.role==="user"?"u":"b",m.content));
+}
+async function send(text){
+  if(busy)return;
+  busy=true;$("send").disabled=true;
+  hist.push({role:"user",content:text});saveH();render();
+  const w=add("b","");w.innerHTML='<span class="dots"><span></span><span></span><span></span></span>';
+  try{
+    const SYS="تو artdexs ai هستی، یک دستیار هوشمند فارسی‌زبان. همیشه به فارسی روان و دوستانه جواب بده و کوتاه بنویس مگر اینکه کاربر توضیح بیشتر بخواهد.";
+    const msgs=hist.slice(-12);
+    const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+    async function viaPost(){
+      const r=await fetch("https://text.pollinations.ai/openai",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({model:"openai",messages:[{role:"system",content:SYS},...msgs]})});
+      if(!r.ok)throw new Error("HTTP "+r.status);
+      const d=await r.json();
+      return d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content;
+    }
+    async function viaGet(){
+      const convo=msgs.map(m=>(m.role==="user"?"کاربر: ":"artdexs ai: ")+m.content).join("\n").slice(-1200)+"\nartdexs ai:";
+      const r=await fetch("https://text.pollinations.ai/"+encodeURIComponent(convo)+"?system="+encodeURIComponent(SYS));
+      if(!r.ok)throw new Error("HTTP "+r.status);
+      return await r.text();
+    }
+    let text="",last;
+    for(const fn of [viaPost,viaGet,viaPost]){
+      try{text=await fn();if(text&&text.trim())break}catch(e){last=e;await sleep(4000)}
+    }
+    if(!text||!text.trim())throw new Error("سرویس رایگان فعلاً شلوغ یا محدود است ("+(last&&last.message||"")+")");
+    hist.push({role:"assistant",content:(text||"").trim()||"…"});saveH();render();
+  }catch(e){
+    const p=hist.pop();saveH();render();$("t").value=p.content;
+    add("b e","خطا: "+e.message+"\nدوباره امتحان کن.");
+  }
+  busy=false;$("send").disabled=false;$("t").focus();
+}
+$("f").addEventListener("submit",e=>{e.preventDefault();const v=$("t").value.trim();if(!v)return;$("t").value="";$("t").style.height="auto";send(v)});
+$("t").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();$("f").requestSubmit()}});
+$("t").addEventListener("input",e=>{e.target.style.height="auto";e.target.style.height=e.target.scrollHeight+"px"});
+$("clear").onclick=()=>{hist=[];saveH();render()};
+render();
+</script>
+</body>
+</html>
