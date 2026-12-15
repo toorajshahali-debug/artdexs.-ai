@@ -70,14 +70,14 @@ async function send(text){
     const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     async function viaPost(){
       const r=await fetch("https://text.pollinations.ai/openai",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({model:"openai",messages:[{role:"system",content:SYS},...msgs]})});
-      if(!r.ok)throw new Error("HTTP "+r.status);
+      if(!r.ok){let b="";try{b=(await r.text()).slice(0,160)}catch(e){}throw new Error("HTTP "+r.status+" "+b)}
       const d=await r.json();
       return d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content;
     }
     async function viaGet(){
       const convo=msgs.map(m=>(m.role==="user"?"کاربر: ":"artdexs ai: ")+m.content).join("\n").slice(-1200)+"\nartdexs ai:";
       const r=await fetch("https://text.pollinations.ai/"+encodeURIComponent(convo)+"?system="+encodeURIComponent(SYS));
-      if(!r.ok)throw new Error("HTTP "+r.status);
+      if(!r.ok){let b="";try{b=(await r.text()).slice(0,160)}catch(e){}throw new Error("HTTP "+r.status+" "+b)}
       return await r.text();
     }
     let text="",last;
